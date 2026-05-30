@@ -1,0 +1,1082 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard ช่องปาก อำเภอรามัน</title>
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'Sarabun', sans-serif; background: #f0f4f0; color: #222; font-size: 14px; }
+
+/* HEADER */
+.header {
+  background: linear-gradient(135deg, #1a5c3a 0%, #2d7a52 100%);
+  color: #fff; padding: 16px 24px;
+  display: flex; align-items: center; justify-content: space-between;
+  box-shadow: 0 2px 8px rgba(0,0,0,.15);
+}
+.header h1 { font-size: 18px; font-weight: 600; }
+.header .sub { font-size: 12px; opacity: .8; margin-top: 2px; }
+
+/* FILTERS */
+.filter-bar {
+  background: #fff; padding: 14px 24px;
+  display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end;
+  border-bottom: 1px solid #e0e0e0;
+  position: sticky; top: 0; z-index: 10;
+}
+.filter-group { display: flex; flex-direction: column; gap: 4px; }
+.filter-group label { font-size: 11px; font-weight: 600; color: #666; text-transform: uppercase; letter-spacing: .04em; }
+.filter-group select {
+  padding: 7px 28px 7px 10px; border: 1px solid #ccc; border-radius: 6px;
+  font-size: 13px; font-family: 'Sarabun', sans-serif;
+  background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24'%3E%3Cpath fill='%23666' d='M7 10l5 5 5-5z'/%3E%3C/svg%3E") no-repeat right 8px center;
+  appearance: none; cursor: pointer;
+  max-width: 325px; text-overflow: ellipsis;
+}
+.filter-group select:focus { outline: none; border-color: #1a5c3a; }
+
+/* STAT CARDS */
+.stat-row { display: flex; gap: 12px; padding: 16px 24px 0; flex-wrap: wrap; }
+.stat-card {
+  flex: 1; min-width: 140px; background: #fff;
+  border-radius: 10px; padding: 14px 16px;
+  border-left: 4px solid #ccc;
+  box-shadow: 0 1px 4px rgba(0,0,0,.06);
+}
+.stat-card.green { border-left-color: #1a5c3a; }
+.stat-card.blue  { border-left-color: #1565c0; }
+.stat-card.amber { border-left-color: #e65100; }
+.stat-card.teal  { border-left-color: #00695c; }
+.stat-card .s-label { font-size: 12px; color: #666; margin-bottom: 4px; }
+.stat-card .s-val { font-size: 26px; font-weight: 700; color: #222; line-height: 1; }
+.stat-card .s-unit { font-size: 12px; color: #888; margin-top: 2px; }
+
+/* SPEEDOMETER / GAUGE GRID */
+.speedometer-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 16px;
+  padding: 16px 24px 32px;
+  margin-top: 8px;
+  align-items: stretch;
+}
+.speedo-card {
+  position: relative; 
+  overflow: hidden;   
+  background: #fff; border-radius: 16px; padding: 20px;
+  box-shadow: 0 3px 10px rgba(0,0,0,.04); text-align: center;
+  display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+  border-top: 6px solid #1a5c3a; transition: transform 0.2s ease, box-shadow 0.2s ease;
+  z-index: 1;
+}
+.speedo-card:hover { 
+  transform: translateY(-5px); 
+  box-shadow: 0 8px 24px rgba(0,0,0,.09); 
+}
+.speedo-card.fail { border-top-color: #c62828; }
+.speedo-card.no-data { border-top-color: #bbb; opacity: 0.85; }
+
+.speedo-card h3, .gauge-container, .speedo-meta {
+  position: relative;
+  z-index: 2;
+}
+
+.speedo-card h3 {
+  font-size: 13px; font-weight: 600; color: #1a5c3a; margin-bottom: 12px;
+  line-height: 1.4; height: 52px; display: -webkit-box; -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical; overflow: hidden; text-align: center;
+}
+.speedo-card.fail h3 { color: #b71c1c; }
+.speedo-card.no-data h3 { color: #666; }
+.gauge-container { position: relative; width: 150px; height: 85px; margin: 8px 0; }
+.gauge-svg { width: 100%; height: 100%; }
+.gauge-val { position: absolute; bottom: 2px; left: 50%; transform: translateX(-50%); font-size: 20px; font-weight: 700; color: #222; }
+.speedo-meta { font-size: 12px; color: #555; margin-top: 6px; width: 100%; border-top: 1px solid #f0f0f0; padding-top: 8px; }
+.speedo-meta div { margin-bottom: 3px; }
+.badge-status { display: inline-block; padding: 3px 12px; border-radius: 12px; font-size: 11px; font-weight: 600; margin-top: 6px; }
+.badge-status.pass { background: #e0f5e9; color: #1a5c3a; }
+.badge-status.fail { background: #fdecea; color: #b71c1c; }
+
+/* WATERMARK BACKGROUND */
+.speedo-watermark {
+  position: absolute;
+  bottom: -10px;
+  right: -10px;
+  width: 120px;
+  height: 120px;
+  opacity: 0.13;        /* เพิ่มจาก 0.06 */
+  pointer-events: none;
+  z-index: 0;
+  color: #1a5c3a;
+  overflow: visible;    /* เพิ่มบรรทัดนี้ */
+}
+.speedo-watermark path,
+.speedo-watermark circle,
+.speedo-watermark rect,
+.speedo-watermark polygon {
+  fill: currentColor !important;   /* force ทุก shape */
+}
+.speedo-card.fail .speedo-watermark { color: #c62828; }
+.speedo-card:hover .speedo-watermark {
+  transform: scale(1.1) rotate(-8deg);
+  opacity: 0.20;
+}
+
+/* CHART SECTIONS */
+.charts { padding: 16px 24px 32px; display: flex; flex-direction: column; gap: 20px; }
+.chart-card { background: #fff; border-radius: 12px; box-shadow: 0 1px 4px rgba(0,0,0,.07); padding: 20px 20px 16px; overflow: hidden; }
+.chart-card h2 { font-size: 14px; font-weight: 600; color: #1a5c3a; margin-bottom: 4px; }
+.chart-card .chart-sub { font-size: 12px; color: #888; margin-bottom: 14px; }
+.chart-wrap { position: relative; width: 100%; }
+
+/* TABLE & DYNAMIC BADGES */
+.table-wrap { overflow-x: auto; margin-top: 16px; }
+table.dt { width: 100%; border-collapse: collapse; font-size: 13px; }
+table.dt th { background: #1a5c3a; color: #fff; padding: 8px 10px; text-align: center; font-weight: 500; white-space: nowrap; }
+table.dt td { padding: 7px 10px; border-bottom: 1px solid #eee; text-align: center; }
+table.dt tr:nth-child(even) td { background: #f7faf7; }
+table.dt tr:hover td { background: #e8f5e9; }
+table.dt td.unit-name { text-align: left; font-weight: 500; }
+
+.badge-moph { background: #e8f5e9; color: #1a5c3a; padding: 3px 10px; border-radius: 12px; font-size: 11px; font-weight: 600; }
+.badge-pao  { background: #e3f2fd; color: #1565c0; padding: 3px 10px; border-radius: 12px; font-size: 11px; font-weight: 600; }
+.badge-unk  { background: #f5f5f5; color: #777; padding: 3px 10px; border-radius: 12px; font-size: 11px; }
+
+/* LOADING / EMPTY */
+.loading { text-align: center; padding: 60px 20px; color: #888; font-size: 15px; }
+.empty { text-align: center; padding: 40px 20px; color: #aaa; font-size: 14px; }
+.goal-info { font-size: 11px; color: #444; margin-top: 6px; }
+
+/* SKELETON LOADER */
+@keyframes shimmer {
+  0% { background-position: -600px 0; }
+  100% { background-position: 600px 0; }
+}
+.skeleton-card {
+  background: #fff; border-radius: 16px; padding: 20px;
+  box-shadow: 0 3px 10px rgba(0,0,0,.04);
+  border-top: 6px solid #e0e0e0;
+  display: flex; flex-direction: column; align-items: center; gap: 12px;
+}
+.skeleton-line {
+  border-radius: 6px; height: 12px; width: 80%;
+  background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%);
+  background-size: 600px 100%;
+  animation: shimmer 1.4s infinite;
+}
+.skeleton-circle {
+  width: 110px; height: 60px; border-radius: 8px;
+  background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%);
+  background-size: 600px 100%;
+  animation: shimmer 1.4s infinite;
+}
+.skeleton-line.short { width: 50%; }
+.skeleton-line.xshort { width: 35%; }
+
+/* NO-DATA BANNER */
+.no-data-banner {
+  grid-column: 1 / -1;
+  background: #fffbf0; border: 1.5px dashed #f0c040;
+  border-radius: 12px; padding: 20px 24px;
+  display: flex; align-items: center; gap: 16px;
+  color: #7a5a00; font-size: 14px;
+}
+.no-data-banner .ndb-icon { font-size: 28px; flex-shrink: 0; }
+.no-data-banner strong { display: block; margin-bottom: 4px; font-size: 15px; }
+.no-data-banner .ndb-btn {
+  margin-left: auto; padding: 8px 18px; background: #1a5c3a; color: #fff;
+  border: none; border-radius: 8px; font-size: 13px; font-family: 'Sarabun', sans-serif;
+  font-weight: 500; cursor: pointer; white-space: nowrap; flex-shrink: 0;
+}
+.no-data-banner .ndb-btn:hover { background: #14492e; }
+
+/* BACK TO OVERVIEW BUTTON */
+.btn-back-overview {
+  align-self: flex-end;
+  display: flex; align-items: center; gap: 6px;
+  background: #f0f7f3; color: #1a5c3a;
+  border: 1.5px solid #a8d5b8; border-radius: 8px;
+  padding: 7px 14px; font-size: 13px;
+  font-family: 'Sarabun', sans-serif; font-weight: 600;
+  cursor: pointer; white-space: nowrap;
+  transition: background .15s, border-color .15s;
+}
+.btn-back-overview:hover {
+  background: #d8f0e3; border-color: #1a5c3a;
+}
+.btn-upload {
+  display: flex; align-items: center; gap: 7px;
+  background: rgba(255,255,255,0.18); color: #fff;
+  border: 1.5px solid rgba(255,255,255,0.5);
+  border-radius: 8px; padding: 8px 16px;
+  font-size: 14px; font-family: 'Sarabun', sans-serif;
+  font-weight: 500; cursor: pointer; white-space: nowrap;
+  transition: background .15s;
+}
+.btn-upload:hover { background: rgba(255,255,255,0.28); }
+
+/* MODAL OVERLAY */
+.modal-overlay {
+  display: none; position: fixed; inset: 0;
+  background: rgba(0,0,0,0.45); z-index: 100;
+  align-items: center; justify-content: center;
+}
+.modal-overlay.open { display: flex; }
+.modal-box {
+  background: #fff; border-radius: 14px; width: 480px; max-width: 95vw;
+  padding: 24px; box-shadow: 0 8px 32px rgba(0,0,0,.2);
+}
+.modal-box h2 { font-size: 16px; font-weight: 600; color: #1a5c3a; margin-bottom: 16px; }
+.m-field { margin-bottom: 14px; }
+.m-field label { display: block; font-size: 12px; font-weight: 600; color: #666; margin-bottom: 5px; text-transform: uppercase; letter-spacing:.03em; }
+.m-field input[type=text], .m-field select {
+  width: 100%; padding: 8px 10px; border: 1px solid #ccc; border-radius: 6px;
+  font-size: 14px; font-family: 'Sarabun', sans-serif; color: #333;
+  background: #fff;
+}
+.m-field input[type=text]:focus, .m-field select:focus { outline: none; border-color: #1a5c3a; }
+.month-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+.chip {
+  padding: 3px 10px; border: 1px solid #ccc; border-radius: 20px;
+  background: #fff; font-size: 12px; cursor: pointer;
+  font-family: 'Sarabun', sans-serif; transition: all .12s;
+}
+.chip:hover { border-color: #1a5c3a; color: #1a5c3a; }
+.chip.active { background: #1a5c3a; color: #fff; border-color: #1a5c3a; }
+.drop-zone {
+  border: 2px dashed #aed6bc; border-radius: 8px; padding: 20px;
+  text-align: center; cursor: pointer; background: #f0faf4;
+  transition: border-color .2s; position: relative;
+}
+.drop-zone:hover, .drop-zone.drag { border-color: #1a5c3a; background: #e0f5e9; }
+.drop-zone input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.drop-zone .dz-icon { font-size: 28px; margin-bottom: 6px; }
+.drop-zone .dz-text { font-size: 13px; color: #555; }
+.drop-zone .dz-name { font-size: 13px; color: #1a5c3a; font-weight: 500; margin-top: 5px; min-height: 18px; }
+.m-btn-row { display: flex; gap: 10px; margin-top: 18px; }
+.m-btn {
+  flex: 1; padding: 10px; border: none; border-radius: 7px;
+  font-size: 14px; font-family: 'Sarabun', sans-serif; font-weight: 500; cursor: pointer;
+}
+.m-btn-primary { background: #1a5c3a; color: #fff; }
+.m-btn-primary:hover { background: #14492e; }
+.m-btn-primary:disabled { opacity: .5; cursor: not-allowed; }
+.m-btn-cancel { background: #eee; color: #555; }
+.m-btn-cancel:hover { background: #ddd; }
+.m-status { margin-top: 10px; padding: 9px 12px; border-radius: 6px; font-size: 13px; display: none; }
+.m-status.ok { background: #e0f5e9; color: #1a5c3a; display: block; }
+.m-status.err { background: #fdecea; color: #b71c1c; display: block; }
+.m-status.loading { background: #e8f0fe; color: #1a56a0; display: block; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div>
+    <h1>🦷 Dashboard ผลการดำเนินงานสุขภาพช่องปาก</h1>
+    <div class="sub">อำเภอรามัน จังหวัดยะลา (แสดงรายการและตัวชี้วัดตามรหัสมาตรฐาน HDC)</div>
+  </div>
+  <div style="display:flex;align-items:center;gap:14px">
+    <div style="font-size:12px;opacity:.7;" id="updateTime"></div>
+    <button class="btn-upload" onclick="openUpload()">
+      &#8679; Upload CSV
+    </button>
+  </div>
+</div>
+
+<!-- UPLOAD MODAL -->
+<div class="modal-overlay" id="uploadModal" onclick="handleOverlayClick(event)">
+  <div class="modal-box">
+    <h2>📁 Import ข้อมูลจากไฟล์ CSV</h2>
+
+    <div class="m-field">
+      <label>เดือน</label>
+      <input type="text" id="m-month" placeholder="เช่น ตุลาคม 2567">
+      <div class="month-chips" id="monthChips"></div>
+    </div>
+
+    <div class="m-field">
+      <label>ชื่อตัวชี้วัด (ตามรายการ HDC)</label>
+      <select id="m-indicator" onchange="checkImportReady()">
+        <option value="">-- เลือกตัวชี้วัด --</option>
+      </select>
+    </div>
+
+    <div class="m-field">
+      <label>ไฟล์ CSV</label>
+      <div class="drop-zone" id="dropZone">
+        <input type="file" id="fileInput" accept=".csv" onchange="handleFile(this)">
+        <div class="dz-icon">📄</div>
+        <div class="dz-text">คลิกหรือลากไฟล์ CSV มาวางที่นี่</div>
+        <div class="dz-name" id="dz-name"></div>
+      </div>
+    </div>
+
+    <div class="m-btn-row">
+      <button class="m-btn m-btn-cancel" onclick="closeUpload()">ยกเลิก</button>
+      <button class="m-btn m-btn-primary" id="btnImport" onclick="doUpload()" disabled>นำเข้าข้อมูล</button>
+    </div>
+    <div class="m-status" id="m-status"></div>
+  </div>
+</div>
+
+<div class="filter-bar">
+  <div class="filter-group">
+    <label>เดือน</label>
+    <select id="filterMonth" onchange="applyFilters()">
+      <option value="all">ทุกเดือน</option>
+    </select>
+  </div>
+  <div class="filter-group">
+    <label>ตัวชี้วัด (HDC)</label>
+    <select id="filterIndicator" onchange="applyFilters()" style="max-width:380px;">
+      <option value="all">ทุกตัวชี้วัด (สรุปภาพรวมระดับอำเภอ)</option>
+    </select>
+  </div>
+  <div class="filter-group" id="groupFilterWrapper">
+    <label>กลุ่มหน่วยงาน</label>
+    <select id="filterGroup" onchange="applyFilters()">
+      <option value="all">รวมทุกหน่วย</option>
+      <option value="สังกัด สธ.">สังกัด สธ.</option>
+      <option value="สังกัด อบจ.">สังกัด อบจ.</option>
+    </select>
+  </div>
+  <div class="filter-group" id="sortFilterWrapper">
+    <label>เรียงตาม</label>
+    <select id="filterSort" onchange="applyFilters()">
+      <option value="pct1_desc">ร้อยละสูง → ต่ำ</option>
+      <option value="pct1_asc">ร้อยละต่ำ → สูง</option>
+      <option value="name_asc">ชื่อหน่วยงาน A-Z</option>
+    </select>
+  </div>
+  <button class="btn-back-overview" id="btnBackOverview" onclick="goBackOverview()" style="display:none;">
+    &#8592; ภาพรวมอำเภอ
+  </button>
+</div>
+
+<div class="stat-row" id="statRow">
+  <div class="loading">⏳ กำลังโหลดข้อมูล...</div>
+</div>
+
+<div class="charts" id="chartsArea">
+  
+  <!-- หน้าแรก (สรุประดับอำเภอด้วย Speedometer) -->
+  <div id="speedometerSection" class="speedometer-grid" style="display:none;"></div>
+
+  <!-- หน้ากราฟวิเคราะห์และตารางรายหน่วยงานย่อย (แสดงเมื่อเลือกตัวชี้วัดเดี่ยว) -->
+  <div class="chart-card" id="chart1Card">
+    <h2 id="chart1Title">กราฟแท่งผลงาน</h2>
+    <div class="chart-sub" id="chart1Sub"></div>
+    <div class="chart-wrap" style="height:400px"><canvas id="chart1"></canvas></div>
+    <div class="goal-info" id="chart1Legend" style="margin-top:8px"></div>
+  </div>
+  
+  <div class="chart-card" id="chart2Card" style="display:none">
+    <h2 id="chart2Title">ร้อยละฟันดีไม่มีผุ (A/B×100)</h2>
+    <div class="chart-sub" id="chart2Sub"></div>
+    <div class="chart-wrap" style="height:360px"><canvas id="chart2"></canvas></div>
+  </div>
+  
+  <div class="chart-card" id="tableCard">
+    <h2>ตารางสรุปรายหน่วย</h2>
+    <div class="chart-sub" id="tableSub"></div>
+    <div class="table-wrap"><table class="dt" id="dataTable">
+      <thead><tr id="tableHead"></tr></thead>
+      <tbody id="tableBody"></tbody>
+    </table></div>
+  </div>
+</div>
+
+<script>
+let allData = [];
+let indicatorSettings = []; 
+let chart1Instance = null;
+let chart2Instance = null;
+let csvContent = '';
+
+document.getElementById('updateTime').textContent = 'โหลดข้อมูล: ' + new Date().toLocaleString('th-TH');
+
+// ==================== UPLOAD MODAL ====================
+const MONTHS = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน',
+                'กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
+
+(function buildMonthChips() {
+  const wrap = document.getElementById('monthChips');
+  MONTHS.forEach(m => {
+    const el = document.createElement('span');
+    el.className = 'chip';
+    el.textContent = m;
+    el.onclick = () => setChip('m-month', m, el);
+    wrap.appendChild(el);
+  });
+})();
+
+function setChip(inputId, val, chipEl) {
+  document.getElementById(inputId).value = val;
+  const parent = chipEl.parentElement;
+  parent.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+  chipEl.classList.add('active');
+  checkImportReady();
+}
+
+function openUpload() {
+  csvContent = '';
+  document.getElementById('m-month').value = '';
+  document.getElementById('m-indicator').value = '';
+  document.getElementById('dz-name').textContent = '';
+  document.getElementById('fileInput').value = '';
+  document.getElementById('btnImport').disabled = true;
+  document.getElementById('m-status').className = 'm-status';
+  document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+  document.getElementById('uploadModal').classList.add('open');
+}
+
+function closeUpload() {
+  document.getElementById('uploadModal').classList.remove('open');
+}
+
+function handleOverlayClick(e) {
+  if (e.target === document.getElementById('uploadModal')) closeUpload();
+}
+
+function handleFile(input) {
+  const file = input.files[0];
+  if (!file) return;
+  document.getElementById('dz-name').textContent = '✅ ' + file.name;
+  const reader = new FileReader();
+  reader.onload = e => { csvContent = e.target.result; checkImportReady(); };
+  reader.readAsText(file, 'UTF-8');
+}
+
+const dz = document.getElementById('dropZone');
+dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('drag'); });
+dz.addEventListener('dragleave', () => dz.classList.remove('drag'));
+dz.addEventListener('drop', e => {
+  e.preventDefault(); dz.classList.remove('drag');
+  const file = e.dataTransfer.files[0];
+  if (file && file.name.endsWith('.csv')) {
+    document.getElementById('dz-name').textContent = '✅ ' + file.name;
+    const reader = new FileReader();
+    reader.onload = ev => { csvContent = ev.target.result; checkImportReady(); };
+    reader.readAsText(file, 'UTF-8');
+  }
+});
+
+document.getElementById('m-month').addEventListener('input', checkImportReady);
+
+function checkImportReady() {
+  const ok = document.getElementById('m-month').value.trim() &&
+             document.getElementById('m-indicator').value !== '' &&
+             csvContent;
+  document.getElementById('btnImport').disabled = !ok;
+}
+
+function setMStatus(msg, type) {
+  const el = document.getElementById('m-status');
+  el.textContent = msg;
+  el.className = 'm-status ' + type;
+}
+
+function doUpload() {
+  const month = document.getElementById('m-month').value.trim();
+  const indicator = document.getElementById('m-indicator').value;
+  if (!month || !indicator || !csvContent) return;
+  document.getElementById('btnImport').disabled = true;
+  setMStatus('⏳ กำลังนำเข้าข้อมูล...', 'loading');
+  google.script.run
+    .withSuccessHandler(res => {
+      let msg = '✅ นำเข้าสำเร็จ ' + res.count + ' แถว (' + (res.type === 'cavity_free' ? '0-5 ปี' : 'ทั่วไป') + ')';
+      if (res.overwritten) {
+        msg += ' [เขียนทับข้อมูลเดิมที่ซ้ำสำเร็จ ' + res.deletedCount + ' แถว]';
+      }
+      setMStatus(msg, 'ok');
+      document.getElementById('btnImport').disabled = false;
+      csvContent = '';
+      document.getElementById('dz-name').textContent = '';
+      document.getElementById('fileInput').value = '';
+      reloadData();
+    })
+    .withFailureHandler(err => {
+      setMStatus('❌ ' + err.message, 'err');
+      document.getElementById('btnImport').disabled = false;
+    })
+    .processCsv(csvContent, month, indicator);
+}
+
+function reloadData() {
+  google.script.run
+    .withSuccessHandler(data => {
+      allData = data.rows || [];
+      indicatorSettings = data.indicators || [];
+      const mSel = document.getElementById('filterMonth');
+      const iSel = document.getElementById('filterIndicator');
+      const curM = mSel.value, curI = iSel.value;
+      mSel.innerHTML = '<option value="all">ทุกเดือน</option>';
+      iSel.innerHTML = '<option value="all">ทุกตัวชี้วัด (สรุปภาพรวมระดับอำเภอ)</option>';
+      populateFilters(data.months, data.indicators);
+      mSel.value = data.months.includes(curM) ? curM : 'all';
+      iSel.value = indicatorSettings.some(ind => ind.name === curI) ? curI : 'all';
+      applyFilters();
+      document.getElementById('updateTime').textContent = 'โหลดข้อมูล: ' + new Date().toLocaleString('th-TH');
+    })
+    .getDashboardData();
+}
+
+// ==================== SKELETON LOADER ====================
+function showSpeedoSkeleton(count) {
+  const container = document.getElementById('speedometerSection');
+  container.innerHTML = Array(count).fill(0).map(() => `
+    <div class="skeleton-card">
+      <div class="skeleton-line"></div>
+      <div class="skeleton-line short"></div>
+      <div class="skeleton-circle"></div>
+      <div class="skeleton-line xshort"></div>
+    </div>
+  `).join('');
+  container.style.display = 'grid';
+}
+
+// ==================== INITIAL DATA LOAD ====================
+showSpeedoSkeleton(9);
+google.script.run
+  .withSuccessHandler(data => {
+    allData = data.rows || [];
+    indicatorSettings = data.indicators || []; 
+    populateFilters(data.months || [], data.indicators || []);
+    applyFilters();
+  })
+  .withFailureHandler(err => {
+    document.getElementById('statRow').innerHTML = '<div class="loading">❌ โหลดข้อมูลไม่สำเร็จ: ' + err.message + '</div>';
+  })
+  .getDashboardData();
+
+function populateFilters(months, indicators) {
+  const mSel = document.getElementById('filterMonth');
+  months.forEach(m => {
+    const o = document.createElement('option');
+    o.value = m; o.textContent = m;
+    mSel.appendChild(o);
+  });
+  
+  const iSel = document.getElementById('filterIndicator');
+  const uploadIndSel = document.getElementById('m-indicator');
+  uploadIndSel.innerHTML = '<option value="">-- เลือกตัวชี้วัด --</option>';
+
+  indicators.forEach(ind => {
+    const o1 = document.createElement('option');
+    o1.value = ind.name; 
+    o1.textContent = `${ind.name} (เป้าหมาย ${ind.target}%)`;
+    iSel.appendChild(o1);
+
+    const o2 = document.createElement('option');
+    o2.value = ind.name;
+    o2.textContent = `${ind.name} (เป้าหมาย ${ind.target}%)`;
+    uploadIndSel.appendChild(o2);
+  });
+}
+
+function getIndicatorPrefix(indStr) {
+  if (!indStr) return "";
+  const match = String(indStr).match(/^(\d+(\.\d+)?)\.?/);
+  return match ? match[1] : "";
+}
+
+function getIndicatorData(indName) {
+  if (!indName) return { name: "", target: 50, svg: "", sortOrder: 99 };
+  const indPrefix = getIndicatorPrefix(indName);
+  const found = indicatorSettings.find(ind => {
+    if (!ind || !ind.name) return false;
+    const targetPrefix = getIndicatorPrefix(ind.name);
+    if (indPrefix && targetPrefix && indPrefix === targetPrefix) return true;
+    return ind.name === indName;
+  });
+  return found || { name: indName, target: 50, svg: '', sortOrder: 99 };
+}
+
+// ==================== APPLY FILTERS ====================
+function applyFilters() {
+  const month = document.getElementById('filterMonth').value;
+  const indicator = document.getElementById('filterIndicator').value;
+  const group = document.getElementById('filterGroup').value;
+  const sort = document.getElementById('filterSort').value;
+  const btnBack = document.getElementById('btnBackOverview');
+
+  if (indicator === 'all') {
+    document.getElementById('speedometerSection').style.display = 'grid';
+    document.getElementById('chart1Card').style.display = 'none';
+    document.getElementById('chart2Card').style.display = 'none';
+    document.getElementById('tableCard').style.display = 'none';
+    document.getElementById('statRow').style.display = 'none';
+    document.getElementById('groupFilterWrapper').style.display = 'none';
+    document.getElementById('sortFilterWrapper').style.display = 'none';
+    btnBack.style.display = 'none';
+    renderSpeedometers(allData, month, group);
+    return;
+  }
+
+  document.getElementById('speedometerSection').style.display = 'none';
+  document.getElementById('chart1Card').style.display = 'block';
+  document.getElementById('tableCard').style.display = 'block';
+  document.getElementById('statRow').style.display = 'flex';
+  document.getElementById('groupFilterWrapper').style.display = 'flex';
+  document.getElementById('sortFilterWrapper').style.display = 'flex';
+  btnBack.style.display = 'flex';
+
+  let rows = allData.filter(r => {
+    if (!r) return false;
+    if (month !== 'all' && r.month !== month) return false;
+    
+    const rPrefix = getIndicatorPrefix(r.indicator);
+    const selectedPrefix = getIndicatorPrefix(indicator);
+    if (rPrefix && selectedPrefix && rPrefix === selectedPrefix) return true;
+    
+    return r.indicator === indicator;
+  });
+
+  if (group !== 'all') {
+    rows = rows.filter(r => r.group === group);
+  }
+
+  const unitMap = {};
+  rows.forEach(r => {
+    if (!r) return;
+    if (!unitMap[r.unit]) unitMap[r.unit] = { ...r, count: 1 };
+    else {
+      unitMap[r.unit].numB += r.numB;
+      unitMap[r.unit].numA += r.numA;
+      unitMap[r.unit].numAA += r.numAA;
+      unitMap[r.unit].count++;
+    }
+  });
+  
+  let agg = Object.values(unitMap).map(r => {
+    r.pct1 = r.numB > 0 ? (r.numA / r.numB * 100) : 0;
+    r.pct2 = r.numA > 0 ? (r.numAA / r.numA * 100) : 0;
+    return r;
+  });
+
+  if (sort === 'pct1_desc') agg.sort((a,b) => b.pct1 - a.pct1);
+  else if (sort === 'pct1_asc') agg.sort((a,b) => a.pct1 - b.pct1);
+  else agg.sort((a,b) => a.unit.localeCompare(b.unit, 'th'));
+
+  const isCavityFree = indicator.includes("20.") || indicator.includes("Cavity Free") || agg.some(r => r.numAA > 0);
+
+  updateStats(agg);
+  updateChart1(agg, indicator, isCavityFree, indicator);
+  document.getElementById('chart2Card').style.display = 'none';
+  updateTable(agg, isCavityFree, indicator);
+}
+
+function goBackOverview() {
+  document.getElementById('filterIndicator').value = 'all';
+  applyFilters();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function createGaugeSVG(pct, goal) {
+  const isPass = pct >= goal;
+  const strokeColor = isPass ? '#1a5c3a' : (pct >= goal * 0.75 ? '#ff9800' : '#c62828');
+  const safePct = Math.min(Math.max(pct, 0), 100);
+  const strokeLength = 125.66; 
+  const offset = strokeLength * (1 - safePct / 100);
+
+  return `
+    <svg viewBox="0 0 100 55" class="gauge-svg">
+      <path d="M 10 50 A 40 40 0 0 1 90 50" fill="none" stroke="#e0e8e3" stroke-width="10" stroke-linecap="round"/>
+      <path d="M 10 50 A 40 40 0 0 1 90 50" fill="none" stroke="${strokeColor}" stroke-width="10" stroke-linecap="round"
+            stroke-dasharray="${strokeLength}" stroke-dashoffset="${offset}" style="transition: stroke-dashoffset 0.6s ease-out;"/>
+    </svg>
+  `;
+}
+
+// ==================== RENDERING SPEEDOMETERS ====================
+function renderSpeedometers(rows, selectedMonth, selectedGroup) {
+  const container = document.getElementById('speedometerSection');
+  container.innerHTML = '';
+  
+  if (!indicatorSettings || indicatorSettings.length === 0) {
+    container.innerHTML = '<div class="empty">❌ ไม่พบข้อมูลการตั้งค่าในหน้าแผ่นงาน Indicators (กรุณาตรวจสอบว่าชื่อแผ่นงานสะกดถูกต้อง)</div>';
+    return;
+  }
+  
+  // ตรวจสอบว่ามีข้อมูลอยู่บ้างไหม ถ้าไม่มีเลยให้แสดง banner แจ้งเตือน
+  const totalDataRows = rows.filter(r => r && r.numB > 0).length;
+  if (totalDataRows === 0) {
+    const banner = document.createElement('div');
+    banner.className = 'no-data-banner';
+    banner.innerHTML = `
+      <div class="ndb-icon">📂</div>
+      <div>
+        <strong>ยังไม่มีข้อมูลในระบบ</strong>
+        กรุณาอัปโหลดไฟล์ CSV สำหรับแต่ละตัวชี้วัดก่อนใช้งาน Dashboard
+      </div>
+      <button class="ndb-btn" onclick="openUpload()">⬆ อัปโหลด CSV</button>
+    `;
+    container.insertBefore(banner, container.firstChild);
+  }
+
+  indicatorSettings.forEach(indInfo => {
+    if (!indInfo || !indInfo.name) return;
+    const indName = indInfo.name;
+    const goal = parseFloat(indInfo.target) || 50;
+    const indPrefix = getIndicatorPrefix(indName);
+    
+    let indRows = rows.filter(r => {
+      if (!r) return false;
+      const rPrefix = getIndicatorPrefix(r.indicator);
+      if (rPrefix && indPrefix && rPrefix === indPrefix) return true;
+      return r.indicator === indName;
+    });
+    
+    if (selectedMonth !== 'all') {
+      indRows = indRows.filter(r => r.month === selectedMonth);
+    }
+    
+    const totalB = indRows.reduce((sum, r) => sum + r.numB, 0);
+    const totalA = indRows.reduce((sum, r) => sum + r.numA, 0);
+    const pct = totalB > 0 ? (totalA / totalB * 100) : 0;
+    const hasData = indRows.length > 0 && totalB > 0;
+    
+    const isPass = pct >= goal;
+    const cardClass = hasData ? (isPass ? 'speedo-card' : 'speedo-card fail') : 'speedo-card no-data';
+    
+    let statusBadge = '';
+    if (hasData) {
+      statusBadge = isPass 
+        ? `<span class="badge-status pass">🟢 ผ่านเกณฑ์ HDC</span>` 
+        : `<span class="badge-status fail">🔴 ไม่ผ่านเกณฑ์</span>`;
+    } else {
+      statusBadge = `<span class="badge-status" style="background:#eee;color:#777;">⏳ รออัปโหลด CSV</span>`;
+    }
+    
+    const gaugeHTML = hasData ? createGaugeSVG(pct, goal) : `
+      <svg viewBox="0 0 100 55" class="gauge-svg">
+        <path d="M 10 50 A 40 40 0 0 1 90 50" fill="none" stroke="#eaeaea" stroke-width="10" stroke-linecap="round"/>
+      </svg>
+    `;
+    
+    const pctText = hasData ? `${pct.toFixed(1)}%` : '-';
+    const detailsHTML = hasData ? `
+      <div style="font-weight: 500;">ผลงานรวม: <strong style="color:${isPass ? '#1a5c3a' : '#c62828'}">${pct.toFixed(1)}%</strong> (เป้าหมาย ${goal}%)</div>
+      <div style="font-size:11px;color:#777;margin-top:2px;">ผู้รับบริการ (A): ${totalA.toLocaleString()} / เป้าหมาย (B): ${totalB.toLocaleString()} ราย</div>
+    ` : `
+      <div>เป้าหมายของข้อนี้: ${goal}%</div>
+      <div style="font-size:11px;color:#999;margin-top:2px;">ยังไม่มีข้อมูลผลงานอัปโหลดในระบบ</div>
+    `;
+
+    
+    // โหลด SVG จากชีต Indicators และ normalize ให้ใช้ currentColor + viewBox ที่ถูกต้อง
+    let rawSvg = indInfo.svg || '';
+    if (rawSvg.trim() !== '') {
+      // 1. ลบ width/height ที่ lock ขนาดไว้
+      rawSvg = rawSvg.replace(/\s(width|height)=["'][^"']*["']/ig, '');
+
+      // 2. ตรวจจับ viewBox ที่ไม่ตรงกับ path จริง
+      //    ถ้า viewBox เล็ก (เช่น 0 0 24 24) แต่ path coords ใหญ่กว่า 100 → ปรับ viewBox ใหม่
+      const vbMatch = rawSvg.match(/viewBox=["']([\d.\s-]+)["']/i);
+      const pathNums = [...rawSvg.matchAll(/(?<![a-zA-Z])([\d]{3,})/g)].map(m => parseFloat(m[1]));
+      const maxCoord = pathNums.length > 0 ? Math.max(...pathNums) : 0;
+      if (vbMatch) {
+        const vbVals = vbMatch[1].trim().split(/\s+/).map(Number);
+        const vbMax = Math.max(vbVals[2] || 0, vbVals[3] || 0);
+        if (maxCoord > vbMax * 2) {
+          // path ใหญ่กว่า viewBox มาก → ขยาย viewBox ให้ครอบคลุม
+          const newBox = Math.ceil(maxCoord / 100) * 100;
+          rawSvg = rawSvg.replace(/viewBox=["'][^"']*["']/i, `viewBox="0 0 ${newBox} ${newBox}"`);
+        }
+      } else {
+        // ไม่มี viewBox เลย → เพิ่มให้
+        const newBox = maxCoord > 100 ? Math.ceil(maxCoord / 100) * 100 : 24;
+        rawSvg = rawSvg.replace('<svg', `<svg viewBox="0 0 ${newBox} ${newBox}"`);
+      }
+
+      // 3. แทนที่ fill ทุกตัวให้เป็น currentColor (ยกเว้น fill="none")
+      rawSvg = rawSvg.replace(/fill=["'](?!none\b)[^"']*["']/gi, 'fill="currentColor"');
+
+      // 4. ลบ inline style ที่อาจ override color
+      rawSvg = rawSvg.replace(/\sstyle=["'][^"']*["']/gi, '');
+
+      // 5. ใส่ class="speedo-watermark" (ครั้งเดียว)
+      rawSvg = rawSvg.replace('<svg', '<svg class="speedo-watermark"');
+
+    } else {
+      // fallback: ไอคอนฟันยิ้ม
+      rawSvg = `<svg class="speedo-watermark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
+        <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 14.5c-2.49-1.5-4-4.03-4-6.5h2c0 1.77.95 3.44 2.5 4.37V10h1.5v6.5c-.17.01-.33.02-.5.02-.51 0-1.01-.02-1.5-.02zm6 0c-.49 0-.99.01-1.5.02V10H16v4.37c1.55-.93 2.5-2.6 2.5-4.37h2c0 2.47-1.51 5-4 6.5z"/>
+      </svg>`;
+    }
+
+
+    const card = document.createElement('div');
+    card.className = cardClass;
+    card.innerHTML = `
+      ${rawSvg}
+      <h3>${indName}</h3>
+      <div class="gauge-container">
+        ${gaugeHTML}
+        <div class="gauge-val">${pctText}</div>
+      </div>
+      <div class="speedo-meta">
+        ${detailsHTML}
+        ${statusBadge}
+      </div>
+    `;
+    
+    if (hasData) {
+      card.title = "คลิกที่นี่เพื่อเปิดดูวิเคราะห์รายหน่วยบริการย่อย";
+      card.style.cursor = 'pointer';
+      card.onclick = () => {
+        const filterInd = document.getElementById('filterIndicator');
+        filterInd.value = indName;
+        applyFilters();
+      };
+    }
+    
+    container.appendChild(card);
+  });
+}
+
+// ==================== UPDATE STAT CARD ====================
+function updateStats(agg) {
+  if (agg.length === 0) {
+    document.getElementById('statRow').innerHTML = '';
+    return;
+  }
+  const totalB = agg.reduce((s,r) => s + r.numB, 0);
+  const totalA = agg.reduce((s,r) => s + r.numA, 0);
+  const avgPct1 = totalB > 0 ? (totalA / totalB * 100) : 0;
+
+  let cards = `
+    <div class="stat-card green">
+      <div class="s-label">หน่วยงานทั้งหมด</div>
+      <div class="s-val">${agg.length}</div>
+      <div class="s-unit">หน่วย</div>
+    </div>
+    <div class="stat-card blue">
+      <div class="s-label">ร้อยละเฉลี่ยรวม</div>
+      <div class="s-val">${avgPct1.toFixed(1)}</div>
+      <div class="s-unit">%</div>
+    </div>
+    <div class="stat-card amber">
+      <div class="s-label">เป้าหมายรวม (B)</div>
+      <div class="s-val">${totalB.toLocaleString()}</div>
+      <div class="s-unit">ราย</div>
+    </div>
+    <div class="stat-card teal">
+      <div class="s-label">ผลงานรวม (A)</div>
+      <div class="s-val">${totalA.toLocaleString()}</div>
+      <div class="s-unit">ราย</div>
+    </div>`;
+  document.getElementById('statRow').innerHTML = cards;
+}
+
+function pctColor(v, alpha, goal) {
+  const target = goal || 50; 
+  if (v >= target) return `rgba(26,92,58,${alpha})`; 
+  if (v >= target * 0.75) return `rgba(255,160,0,${alpha})`; 
+  return `rgba(198,40,40,${alpha})`; 
+}
+
+function goalPlugin(goal) {
+  return {
+    id: 'goalLine',
+    afterDraw(chart) {
+      const { ctx, scales: { y }, chartArea: { left, right } } = chart;
+      const yPx = y.getPixelForValue(goal);
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(left, yPx);
+      ctx.lineTo(right, yPx);
+      ctx.strokeStyle = '#e65100';
+      ctx.lineWidth = 2.5;
+      ctx.setLineDash([6, 4]);
+      ctx.stroke();
+      ctx.fillStyle = '#e65100';
+      ctx.font = 'bold 11px Sarabun';
+      ctx.fillText(`เป้าหมาย HDC ${goal}%`, right - 110, yPx - 6);
+      ctx.restore();
+    }
+  };
+}
+
+// ============ UPDATE CHART ============
+function updateChart1(agg, label, isCavityFree, indicator) {
+  const indInfo = getIndicatorData(indicator);
+  const goal = indInfo.target || 50;
+  const labels = agg.map(r => r.unit);
+
+  let datasets;
+  if (isCavityFree) {
+    datasets = [
+      {
+        label: 'ร้อยละการตรวจช่องปาก (B/C×100)',
+        data: agg.map(r => parseFloat(r.pct1.toFixed(1))),
+        backgroundColor: agg.map(r => pctColor(r.pct1, 0.85, goal)),
+        borderColor:     agg.map(r => pctColor(r.pct1, 1, goal)),
+        borderWidth: 1, borderRadius: 4,
+        categoryPercentage: 0.75, barPercentage: 0.9
+      },
+      {
+        label: 'ร้อยละเด็กฟันดีไม่มีผุ (A/B×100)',
+        data: agg.map(r => parseFloat(r.pct2.toFixed(1))),
+        backgroundColor: agg.map(r => pctColor(r.pct2, 0.45, goal)),
+        borderColor:     agg.map(r => pctColor(r.pct2, 0.85, goal)),
+        borderWidth: 1.5, borderRadius: 4,
+        categoryPercentage: 0.75, barPercentage: 0.9
+      }
+    ];
+    document.getElementById('chart1Title').textContent = `${label}`;
+  } else {
+    datasets = [{
+      label: 'ร้อยละผลงาน',
+      data: agg.map(r => parseFloat(r.pct1.toFixed(1))),
+      backgroundColor: agg.map(r => pctColor(r.pct1, 0.85, goal)),
+      borderColor:     agg.map(r => pctColor(r.pct1, 1, goal)),
+      borderWidth: 1, borderRadius: 4
+    }];
+    document.getElementById('chart1Title').textContent = `ร้อยละผลงาน — ${label}`;
+  }
+
+  const distTotalB  = agg.reduce((s, r) => s + r.numB,  0);
+  const distTotalA  = agg.reduce((s, r) => s + r.numA,  0);
+  const distTotalAA = agg.reduce((s, r) => s + r.numAA, 0);
+  const distPct1 = distTotalB  > 0 ? parseFloat((distTotalA  / distTotalB  * 100).toFixed(1)) : 0;
+  const distPct2 = distTotalA  > 0 ? parseFloat((distTotalAA / distTotalA  * 100).toFixed(1)) : 0;
+
+  const allLabels = ['▶ ภาพรวมอำเภอ', ...labels];
+
+  if (isCavityFree) {
+    datasets[0].data              = [distPct1, ...datasets[0].data];
+    datasets[0].backgroundColor  = [pctColor(distPct1, 0.95, goal), ...datasets[0].backgroundColor];
+    datasets[0].borderColor       = [pctColor(distPct1, 1, goal),    ...datasets[0].borderColor];
+    datasets[1].data              = [distPct2, ...datasets[1].data];
+    datasets[1].backgroundColor  = [pctColor(distPct2, 0.55, goal), ...datasets[1].backgroundColor];
+    datasets[1].borderColor       = [pctColor(distPct2, 0.9, goal),  ...datasets[1].borderColor];
+  } else {
+    datasets[0].data             = [distPct1, ...datasets[0].data];
+    datasets[0].backgroundColor = [pctColor(distPct1, 0.95, goal), ...datasets[0].backgroundColor];
+    datasets[0].borderColor      = [pctColor(distPct1, 1, goal),    ...datasets[0].borderColor];
+  }
+
+  document.getElementById('chart1Sub').textContent = `จำนวน ${agg.length} หน่วยบริการ | เกณฑ์เป้าหมายตาม HDC: ${goal}%`;
+
+  const separatorPlugin = {
+    id: 'separator',
+    afterDraw(chart) {
+      const { ctx, scales: { x }, chartArea: { top, bottom } } = chart;
+      if (!x || !x.getPixelForTick) return;
+      const xPx = x.getPixelForTick(0) + (x.getPixelForTick(1) - x.getPixelForTick(0)) / 2;
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(xPx, top);
+      ctx.lineTo(xPx, bottom);
+      ctx.strokeStyle = 'rgba(0,0,0,0.18)';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([4, 3]);
+      ctx.stroke();
+      ctx.restore();
+    }
+  };
+
+  if (chart1Instance) chart1Instance.destroy();
+  chart1Instance = new Chart(document.getElementById('chart1'), {
+    type: 'bar',
+    data: { labels: allLabels, datasets },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: {
+          display: isCavityFree,
+          position: 'top',
+          labels: { font: { family: 'Sarabun', size: 12 }, padding: 16, usePointStyle: true }
+        },
+        tooltip: {
+          callbacks: {
+            label: ctx => ` ${ctx.dataset.label}: ${ctx.parsed.y.toFixed(1)}%`
+          }
+        }
+      },
+      scales: {
+        x: {
+          ticks: {
+            font: ctx => ctx.index === 0
+              ? { family: 'Sarabun', size: 11, weight: 'bold' }
+              : { family: 'Sarabun', size: 11 },
+            maxRotation: 45,
+            color: ctx => ctx.index === 0 ? '#1a5c3a' : '#333'
+          },
+          grid: { display: false }
+        },
+        y: {
+          min: 0, max: 100,
+          ticks: { font: { family: 'Sarabun', size: 11 }, callback: v => v + '%' }
+        }
+      }
+    },
+    plugins: [goalPlugin(goal), separatorPlugin]
+  });
+
+  updateDynamicLegend(goal, isCavityFree);
+}
+
+function updateDynamicLegend(goal, isCavityFree) {
+  const el = document.getElementById('chart1Legend');
+  if (!el) return;
+  const warningBound = (goal * 0.75).toFixed(1);
+  
+  let html = `
+    ■ <span style="color:rgba(26,92,58,1)">เขียวเข้ม (ผ่านเกณฑ์เป้าหมาย $\\ge$ ${goal}%)</span> &nbsp;
+    ■ <span style="color:rgba(255,160,0,1)">ส้ม (ปานกลาง ${warningBound}–${(goal-0.1).toFixed(1)}%)</span> &nbsp;
+    ■ <span style="color:rgba(198,40,40,1)">แดง (ต่ำกว่าเกณฑ์ < ${warningBound}%)</span> &nbsp;|&nbsp;
+    เส้นประสีส้ม = เป้าหมายร่วม ${goal}%
+  `;
+  if (isCavityFree) {
+    html += ` &nbsp;|&nbsp; แท่งทึบ = ตรวจช่องปาก &nbsp; แท่งจาง = เด็กฟันดีไม่มีผุ (Cavity Free)`;
+  }
+  el.innerHTML = html;
+}
+
+function updateChart2() {}
+
+// ============ TABLE SUMMARY ============
+function updateTable(agg, isCavityFree, indicator) {
+  const indInfo = getIndicatorData(indicator);
+  const goal = indInfo.target || 50;
+  const head = document.getElementById('tableHead');
+  const body = document.getElementById('tableBody');
+  document.getElementById('tableSub').textContent = `แสดง ${agg.length} หน่วยบริการ | เกณฑ์เป้าหมาย: ${goal}%`;
+
+  let headHTML = `<th>หน่วยบริการ</th><th>สังกัด</th><th>เป้าหมาย (B)</th><th>ผลงาน (A)</th><th>ร้อยละ (%)</th>`;
+  if (isCavityFree) headHTML += `<th>ฟันดีไม่มีผุ (AA)</th><th>ร้อยละฟันดี (%)</th>`;
+  head.innerHTML = headHTML;
+
+  body.innerHTML = agg.map(r => {
+    const badgeClass = r.group === 'สังกัด สธ.' ? 'badge-moph' : r.group === 'สังกัด อบจ.' ? 'badge-pao' : 'badge-unk';
+    
+    const getCellColor = (pct) => {
+      if (pct >= goal) return '#1a5c3a'; 
+      if (pct >= goal * 0.75) return '#e65100'; 
+      return '#c62828'; 
+    };
+
+    const pct1Color = getCellColor(r.pct1);
+    let row = `<td class="unit-name">${r.unit}</td>
+      <td><span class="${badgeClass}">${r.group}</span></td>
+      <td>${r.numB.toLocaleString()}</td>
+      <td>${r.numA.toLocaleString()}</td>
+      <td style="font-weight:600;color:${pct1Color}">${r.pct1.toFixed(1)}%</td>`;
+    
+    if (isCavityFree) {
+      const pct2Color = getCellColor(r.pct2);
+      row += `<td>${r.numAA.toLocaleString()}</td>
+        <td style="font-weight:600;color:${pct2Color}">${r.pct2.toFixed(1)}%</td>`;
+    }
+    return `<tr>${row}</tr>`;
+  }).join('');
+}
+</script>
+</body>
+</html>
