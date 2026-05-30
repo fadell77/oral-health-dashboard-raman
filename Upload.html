@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Sarabun', sans-serif; }
+  body { padding: 20px; background: #f8f9fa; font-size: 14px; color: #333; }
+  h2 { font-size: 16px; font-weight: 600; margin-bottom: 16px; color: #1a5c3a; }
+  .field { margin-bottom: 14px; }
+  label { display: block; font-size: 13px; font-weight: 500; margin-bottom: 5px; color: #555; }
+  input[type=text], select {
+    width: 100%; padding: 8px 10px; border: 1px solid #ccc;
+    border-radius: 6px; font-size: 14px; font-family: 'Sarabun', sans-serif;
+    background: #fff; color: #333;
+  }
+  input[type=text]:focus, select:focus { outline: none; border-color: #1a5c3a; }
+  .file-area {
+    border: 2px dashed #aed6bc; border-radius: 8px; padding: 24px;
+    text-align: center; cursor: pointer; background: #f0faf4;
+    transition: border-color .2s;
+  }
+  .file-area:hover { border-color: #1a5c3a; }
+  .file-area.drag { border-color: #1a5c3a; background: #e0f5e9; }
+  .file-area input { display: none; }
+  .file-icon { font-size: 32px; margin-bottom: 8px; }
+  .file-name { font-size: 13px; color: #1a5c3a; font-weight: 500; margin-top: 6px; }
+  .hint { font-size: 12px; color: #888; margin-top: 4px; }
+  .btn-row { display: flex; gap: 10px; margin-top: 18px; }
+  .btn {
+    flex: 1; padding: 10px; border: none; border-radius: 6px;
+    font-size: 14px; font-family: 'Sarabun', sans-serif;
+    cursor: pointer; font-weight: 500;
+  }
+  .btn-primary { background: #1a5c3a; color: #fff; }
+  .btn-primary:hover { background: #14492e; }
+  .btn-cancel { background: #eee; color: #555; }
+  .btn-cancel:hover { background: #ddd; }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+  .status { margin-top: 12px; padding: 10px 14px; border-radius: 6px; font-size: 13px; display: none; }
+  .status.ok { background: #e0f5e9; color: #1a5c3a; display: block; }
+  .status.err { background: #fdecea; color: #b71c1c; display: block; }
+  .status.loading { background: #e8f0fe; color: #1a56a0; display: block; }
+  .months-preset { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .month-btn {
+    padding: 4px 10px; border: 1px solid #ccc; border-radius: 4px;
+    background: #fff; font-size: 12px; cursor: pointer; font-family: 'Sarabun', sans-serif;
+  }
+  .month-btn:hover { border-color: #1a5c3a; color: #1a5c3a; }
+</style>
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600&display=swap" rel="stylesheet">
+</head>
+<body>
+<h2>📁 Import ข้อมูลจากไฟล์ CSV</h2>
+
+<div class="field">
+  <label>เดือน</label>
+  <input type="text" id="month" placeholder="เช่น ตุลาคม 2567">
+  <div class="months-preset">
+    <script>
+    const months = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน',
+                    'กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
+    const preset = document.querySelector('.months-preset');
+    months.forEach(m => {
+      const btn = document.createElement('button');
+      btn.className = 'month-btn';
+      btn.textContent = m;
+      btn.onclick = () => { document.getElementById('month').value = m; checkReady(); };
+      preset.appendChild(btn);
+    });
+    </script>
+  </div>
+</div>
+
+<div class="field">
+  <label>ชื่อตัวชี้วัด (ดึงแบบอัตโนมัติจากแผ่นงาน)</label>
+  <select id="indicator" onchange="checkReady()">
+    <option value="">-- เลือกตัวชี้วัด --</option>
+    <? const indicators = getIndicatorSettings(); ?>
+    <? indicators.forEach(ind => { ?>
+      <option value="<?= ind.name ?>"><?= ind.name ?> (เป้าหมาย <?= ind.target ?>%)</option>
+    <? }); ?>
+  </select>
+</div>
+
+<div class="field">
+  <label>ไฟล์ CSV</label>
+  <div class="file-area" id="dropZone" onclick="document.getElementById('fileInput').click()">
+    <div class="file-icon">📄</div>
+    <div>คลิกเพื่อเลือกไฟล์ หรือลากไฟล์มาวางที่นี่</div>
+    <div class="hint">รองรับไฟล์ .csv เท่านั้น</div>
+    <div class="file-name" id="fileName"></div>
+    <input type="file" id="fileInput" accept=".csv" onchange="handleFile(this)">
+  </div>
+</div>
+
+<div class="btn-row">
+  <button class="btn btn-cancel" onclick="google.script.host.close()">ยกเลิก</button>
+  <button class="btn btn-primary" id="btnUpload" onclick="upload()" disabled>นำเข้าข้อมูล</button>
+</div>
+
+<div class="status" id="status"></div>
+
+<script>
+let csvContent = '';
+
+function handleFile(input) {
+  const file = input.files[0];
+  if (!file) return;
+  document.getElementById('fileName').textContent = '✅ ' + file.name;
+  const reader = new FileReader();
+  reader.onload = e => {
+    csvContent = e.target.result;
+    checkReady();
+  };
+  reader.readAsText(file, 'UTF-8');
+}
+
+function checkReady() {
+  const month = document.getElementById('month').value.trim();
+  const indicator = document.getElementById('indicator').value;
+  document.getElementById('btnUpload').disabled = !(month && indicator && csvContent);
+}
+
+document.getElementById('month').addEventListener('input', checkReady);
+
+const dropZone = document.getElementById('dropZone');
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropZone.classList.remove('drag');
+  const file = e.dataTransfer.files[0];
+  if (file && file.name.endsWith('.csv')) {
+    document.getElementById('fileName').textContent = '✅ ' + file.name;
+    const reader = new FileReader();
+    reader.onload = ev => { csvContent = ev.target.result; checkReady(); };
+    reader.readAsText(file, 'UTF-8');
+  }
+});
+
+function setStatus(msg, type) {
+  const el = document.getElementById('status');
+  el.textContent = msg;
+  el.className = 'status ' + type;
+}
+
+function upload() {
+  const month = document.getElementById('month').value.trim();
+  const indicator = document.getElementById('indicator').value;
+  if (!month || !indicator || !csvContent) return;
+
+  document.getElementById('btnUpload').disabled = true;
+  setStatus('⏳ กำลังนำเข้าข้อมูล...', 'loading');
+
+  google.script.run
+    .withSuccessHandler(res => {
+      let msg = `✅ นำเข้าสำเร็จ ${res.count} แถว (รูปแบบ: ${res.type === 'cavity_free' ? '0-5 ปี' : 'ANC/ทั่วไป'})`;
+      if (res.overwritten) {
+        msg += ` [เขียนทับข้อมูลเดิมที่ซ้ำสำเร็จ ${res.deletedCount} แถว]`;
+      }
+      setStatus(msg, 'ok');
+      document.getElementById('btnUpload').disabled = false;
+      csvContent = '';
+      document.getElementById('fileName').textContent = '';
+      document.getElementById('fileInput').value = '';
+    })
+    .withFailureHandler(err => {
+      setStatus('❌ เกิดข้อผิดพลาด: ' + err.message, 'err');
+      document.getElementById('btnUpload').disabled = false;
+    })
+    .processCsv(csvContent, month, indicator);
+}
+</script>
+</body>
+</html>
